@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini Enterprise — Experiência Cinematográfica</title>
+
+  <!-- Fontes de Alto Impacto -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Space Grotesk"', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            obsidian: '#030408',
+            gblue: '#4285F4',
+            gcyan: '#00E5FF',
+            gviolet: '#7B61FF',
+            gsilver: '#E2E8F0',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Three.js & GSAP + ScrollTrigger -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #030307;
+      --blue: #4285F4;
+      --cyan: #24C1E0;
+      --violet: #A142F4;
+      --silver: #E2E8F0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: auto;
+      background-color: var(--bg);
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    body {
+      background-color: var(--bg);
+      overflow-x: hidden;
+      cursor: none;
+    }
+
+    body.pre-intro-active {
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      body { cursor: auto; }
+      #custom-cursor, #custom-cursor-ring { display: none !important; }
+    }
+
+    /* WebGL Canvas fixo em tela cheia */
+    #webgl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Barra de progresso de scroll no topo */
+    #scroll-progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: linear-gradient(90deg, #4285F4, #24C1E0, #A142F4, #ffffff);
+      box-shadow: 0 0 14px rgba(36, 193, 224, 0.9);
+      z-index: 9500;
+      pointer-events: none;
+    }
+
+    /* Overlay atmosférico */
+    .cinema-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      background:
+        radial-gradient(circle at 50% 50%, transparent 40%, rgba(3, 3, 7, 0.88) 100%),
+        linear-gradient(180deg, rgba(3,3,7,0.5) 0%, transparent 18%, transparent 82%, rgba(3,3,7,0.82) 100%);
+    }
+
+    /* Flash de impacto / explosão */
+    #impact-flash {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, rgba(255,255,255,0.92) 0%, rgba(36,193,224,0.55) 35%, rgba(66,133,244,0.2) 65%, transparent 100%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 9200;
+    }
+
+    /* Pré-Intro Overlay */
+    #pre-intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 8000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 11vh;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 35%, rgba(3,3,7,0.75) 100%);
+    }
+    #pre-intro-overlay.hidden-intro {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    /* Onda expansiva ao clicar em qualquer lugar (DETONAR) */
+    .click-shockwave {
+      position: fixed;
+      border-radius: 9999px;
+      border: 2px solid rgba(36, 193, 224, 0.9);
+      box-shadow: 0 0 28px rgba(36, 193, 224, 0.65), inset 0 0 18px rgba(161, 66, 244, 0.45);
+      pointer-events: none;
+      z-index: 9100;
+      transform: translate(-50%, -50%) scale(0);
+      animation: shockwaveExpand 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes shockwaveExpand {
+      to {
+        width: 220px;
+        height: 220px;
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(1);
+      }
+    }
+
+    /* Cursor magnético */
+    #custom-cursor {
+      position: fixed;
+      width: 8px;
+      height: 8px;
+      background: #24C1E0;
+      border-radius: 9999px;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 18px rgba(36, 193, 224, 0.95);
+      transition: width 0.2s ease, height 0.2s ease, background 0.2s ease;
+    }
+
+    #custom-cursor-ring {
+      position: fixed;
+      width: 38px;
+      height: 38px;
+      border: 1px solid rgba(226, 232, 240, 0.4);
+      border-radius: 9999px;
+      pointer-events: none;
+      z-index: 9998;
+      transform: translate(-50%, -50%);
+      transition: width 0.25s ease, height 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+    }
+
+    body.cursor-hover #custom-cursor {
+      width: 12px;
+      height: 12px;
+      background: #ffffff;
+    }
+    body.cursor-hover #custom-cursor-ring {
+      width: 60px;
+      height: 60px;
+      border-color: rgba(36, 193, 224, 0.9);
+      background: rgba(36, 193, 224, 0.08);
+    }
+
+    .specular-text {
+      background: linear-gradient(110deg, #ffffff 12%, #93c5fd 34%, #24C1E0 52%, #A142F4 72%, #ffffff 90%);
+      background-size: 220% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shineSweep 6s linear infinite;
+    }
+
+    @keyframes shineSweep {
+      0% { background-position: 0% center; }
+      100% { background-position: 220% center; }
+    }
+
+    .glass-panel {
+      background: linear-gradient(135deg, rgba(10, 14, 28, 0.68) 0%, rgba(5, 8, 18, 0.48) 100%);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(226, 232, 240, 0.14);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    }
+
+    .glass-panel-active {
+      border-color: rgba(36, 193, 224, 0.65);
+      box-shadow: 0 0 42px rgba(66, 133, 244, 0.28), inset 0 1px 0 rgba(36, 193, 224, 0.35);
+    }
+
+    .wave-bar {
+      width: 2px;
+      background: linear-gradient(180deg, #24C1E0, #A142F4);
+      border-radius: 99px;
+      animation: wavePulse 1.3s ease-in-out infinite;
+    }
+    @keyframes wavePulse {
+      0%, 100% { height: 6px; opacity: 0.45; }
+      50% { height: 22px; opacity: 1; }
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: #030307; }
+    ::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #4285F4, #24C1E0, #A142F4);
+      border-radius: 99px;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-slate-100 antialiased selection:bg-gcyan/30 selection:text-white pre-intro-active">
+
+  <!-- Barra de progresso -->
+  <div id="scroll-progress-bar"></div>
+
+  <!-- Cursor customizado -->
+  <div id="custom-cursor"></div>
+  <div id="custom-cursor-ring"></div>
+
+  <!-- Flash de impacto / explosão -->
+  <div id="impact-flash"></div>
+
+  <!-- Cena 3D WebGL em tela cheia -->
+  <canvas id="webgl-canvas"></canvas>
+  <div class="cinema-vignette"></div>
+
+  <!-- PRÉ-INTRO ELITE SHOW (ANTES DA PÁGINA INICIAL) -->
+  <div id="pre-intro-overlay">
+    <div id="pre-intro-ui" class="text-center px-6 opacity-0 translate-y-8 pointer-events-auto">
+      <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full glass-panel mb-5">
+        <span class="w-2 h-2 rounded-full bg-[#24C1E0] animate-pulse"></span>
+        <span class="font-mono text-[10px] sm:text-[11px] tracking-[0.28em] uppercase text-slate-200">
+          Forja Neural Concluída
+        </span>
+      </div>
+      <h1 class="font-display font-bold text-4xl sm:text-6xl md:text-7xl tracking-[0.04em] uppercase mb-6 drop-shadow-[0_0_35px_rgba(36,193,224,0.45)]">
+        <span class="specular-text">GEMINI</span>
+        <span class="text-white/95 font-light tracking-[0.14em] text-2xl sm:text-4xl block mt-1">ENTERPRISE</span>
+      </h1>
+      <div class="flex flex-wrap items-center justify-center gap-4">
+        <button id="enter-exp-btn" onclick="enterExperience()" class="interactive-target px-9 py-4 rounded-full bg-white text-[#030307] font-display font-bold text-xs sm:text-sm tracking-[0.18em] uppercase hover:scale-105 transition-transform shadow-[0_0_45px_rgba(36,193,224,0.55)]">
+          Entrar na Experiência
+        </button>
+        <button onclick="runPreIntroShow()" class="interactive-target px-6 py-4 rounded-full glass-panel text-slate-200 font-mono text-xs tracking-[0.18em] uppercase hover:border-[#24C1E0]/60 transition-colors">
+          Rever Queda
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navegação minimalista fixa superior -->
+  <header id="main-header" class="fixed top-0 left-0 right-0 z-40 px-6 md:px-10 py-5 flex items-center justify-between pointer-events-none opacity-0 transition-opacity duration-700">
+    <div class="flex items-center gap-3 pointer-events-auto interactive-target" onclick="scrollToAct('act-1')">
+      <svg class="w-6 h-6 text-[#24C1E0] drop-shadow-[0_0_12px_rgba(36,193,224,0.85)]" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 1C12 7.5 16.5 12 23 12C16.5 12 12 16.5 12 23C12 16.5 7.5 12 1 12C7.5 12 12 7.5 12 1Z"/>
+      </svg>
+      <span class="font-display font-semibold tracking-[0.18em] text-xs md:text-sm uppercase text-white/95">
+        Gemini <span class="text-[#24C1E0]">Enterprise</span>
+      </span>
+    </div>
+
+    <div class="flex items-center gap-3 pointer-events-auto">
+      <button onclick="replayFullIntro()" class="hidden sm:inline-flex interactive-target items-center gap-2 glass-panel px-4 py-2 rounded-full font-mono text-[10px] tracking-[0.2em] uppercase text-slate-200 hover:border-[#24C1E0]/60 transition-colors">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#A142F4]"></span>
+        Pré-Intro
+      </button>
+      <div class="flex items-center gap-3 glass-panel px-4 py-2 rounded-full">
+        <div class="flex items-center gap-1 h-5">
+          <span class="wave-bar" style="animation-delay:0s"></span>
+          <span class="wave-bar" style="animation-delay:0.2s"></span>
+          <span class="wave-bar" style="animation-delay:0.4s"></span>
+        </div>
+        <span class="font-mono text-[10px] tracking-[0.2em] uppercase text-slate-300">
+          Ato <span id="header-act-num" class="text-[#24C1E0] font-semibold">01</span> / 07
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navegação lateral de cenas (01 a 07) -->
+  <nav id="side-nav" aria-label="Navegação de Atos" class="fixed right-5 md:right-8 top-1/2 -translate-y-1/2 z-40 hidden md:flex flex-col items-end gap-4 opacity-0 transition-opacity duration-700">
+    <button onclick="scrollToAct('act-1')" class="act-dot group flex items-center gap-3 interactive-target" data-act="0">
+      <span class="font-mono text-[10px] tracking-widest uppercase text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">01 O que é</span>
+      <span class="dot-line block w-6 h-[2px] bg-[#24C1E0] transition-all"></span>
+    </button>
+    <button onclick="scrollToAct('act-2')" class="act-dot group flex items-center gap-3 interactive-target" data-act="1">
+      <span class="font-mono text-[10px] tracking-widest uppercase text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">02 Fim dos Silos</span>
+      <span class="dot-line block w-3 h-[2px] bg-white/30 transition-all"></span>
+    </button>
+    <button onclick="scrollToAct('act-3')" class="act-dot group flex items-center gap-3 interactive-target" data-act="2">
+      <span class="font-mono text-[10px] tracking-widest uppercase text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">03 Multimodal</span>
+      <span class="dot-line block w-3 h-[2px] bg-white/30 transition-all"></span>
+    </button>
+    <button onclick="scrollToAct('act-4')" class="act-dot group flex items-center gap-3 interactive-target" data-act="3">
+      <span class="font-mono text-[10px] tracking-widest uppercase text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">04 Agentes IA</span>
+      <span class="dot-line block w-3 h-[2px] bg-white/30 transition-all"></span>
+    </button>
+    <button onclick="scrollToAct('act-5')" class="act-dot group flex items-center gap-3 interactive-target" data-act="4">
+      <span class="font-mono text-[10px] tracking-widest uppercase text-slate-400 opacity-0 group-hover:opacity-100 transition-all">05 Demonstrações</span>
+      <span class="dot-line block w-3 h-[2px] bg-white/30 transition-all"></span>
+    </button>
+    <button onclick="scrollToAct('act-6')" class="act-dot group flex items-center gap-3 interactive-target" data-act="5">
+      <span class="font-mono text-[10px] tracking-widest uppercase text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">06 Segurança</span>
+      <span class="dot-line block w-3 h-[2px] bg-white/30 transition-all"></span>
+    </button>
+    <button onclick="scrollToAct('act-7')" class="act-dot group flex items-center gap-3 interactive-target" data-act="6">
+      <span class="font-mono text-[10px] tracking-widest uppercase text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">07 Impacto</span>
+      <span class="dot-line block w-3 h-[2px] bg-white/30 transition-all"></span>
+    </button>
+  </nav>
+
+  <!-- CONTEÚDO NARRATIVO EM 7 ATOS -->
+  <main id="main-content" class="relative z-10 w-full opacity-0 transition-opacity duration-1000">
+
+    <!-- ATO 01 — O QUE É O GEMINI ENTERPRISE -->
+    <section id="act-1" class="min-h-screen w-full flex flex-col items-center justify-center px-6 text-center relative">
+      <div class="max-w-5xl mx-auto flex flex-col items-center">
+        <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full glass-panel mb-7">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#24C1E0] animate-pulse"></span>
+          <span class="font-mono text-[11px] tracking-[0.26em] uppercase text-slate-300">
+            Ato 01 • A Plataforma de IA Corporativa do Google Cloud
+          </span>
+        </div>
+
+        <h1 class="font-display font-bold text-5xl sm:text-7xl md:text-8xl leading-[0.94] tracking-[-0.035em] uppercase mb-6">
+          <span class="specular-text">GEMINI</span>
+          <br />
+          <span class="text-white/95 font-light tracking-[0.08em] text-3xl sm:text-5xl md:text-6xl block mt-2">
+            ENTERPRISE
+          </span>
+        </h1>
+
+        <p class="max-w-3xl text-slate-200/90 text-base sm:text-lg md:text-xl font-light leading-relaxed mb-8">
+          A plataforma de inteligência artificial do Google Cloud que unifica <strong class="text-white font-medium">IA multimodal</strong>, <strong class="text-white font-medium">dados corporativos</strong> e <strong class="text-white font-medium">agentes autônomos</strong> em um único ambiente com segurança, privacidade e governança de nível empresarial.
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl w-full mb-10 text-left">
+          <div class="glass-panel rounded-2xl p-4">
+            <div class="font-mono text-[10px] uppercase tracking-widest text-[#24C1E0] mb-1">01 • Unifica</div>
+            <p class="text-xs text-slate-300 leading-relaxed">Conecta documentos, código, áudio, vídeo e bancos de dados da empresa.</p>
+          </div>
+          <div class="glass-panel rounded-2xl p-4">
+            <div class="font-mono text-[10px] uppercase tracking-widest text-[#A142F4] mb-1">02 • Automatiza</div>
+            <p class="text-xs text-slate-300 leading-relaxed">Cria agentes que planejam e executam fluxos de trabalho completos.</p>
+          </div>
+          <div class="glass-panel rounded-2xl p-4">
+            <div class="font-mono text-[10px] uppercase tracking-widest text-emerald-400 mb-1">03 • Protege</div>
+            <p class="text-xs text-slate-300 leading-relaxed">Seus dados permanecem no seu perímetro e nunca treinam modelos públicos.</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-4">
+          <button onclick="scrollToAct('act-2')" class="interactive-target px-8 py-4 rounded-full bg-white text-[#030307] font-display font-bold text-sm tracking-[0.14em] uppercase hover:scale-105 transition-transform shadow-[0_0_35px_rgba(66,133,244,0.4)]">
+            Iniciar Jornada
+          </button>
+          <button onclick="triggerShockwaveBurst(0,0,0, 0x24C1E0, 1.3)" class="interactive-target px-7 py-4 rounded-full glass-panel text-slate-200 font-mono text-xs tracking-[0.18em] uppercase hover:border-[#24C1E0]/60 transition-colors">
+            Detonar Pulso
+          </button>
+        </div>
+      </div>
+
+      <div class="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 opacity-75">
+        <span class="font-mono text-[10px] tracking-[0.28em] uppercase text-slate-400">Role para explorar os 7 atos</span>
+        <div class="w-[1px] h-10 bg-gradient-to-b from-[#24C1E0] to-transparent"></div>
+      </div>
+    </section>
+
+    <!-- ATO 02 — O FIM DOS SILOS LEGADOS -->
+    <section id="act-2" class="min-h-screen w-full flex items-center px-6 md:px-16 py-24 relative">
+      <div class="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <div class="lg:col-span-6 space-y-6 reveal-act">
+          <div class="font-mono text-xs tracking-[0.25em] uppercase text-rose-400">
+            Ato 02 — O Fim dos Silos Legados
+          </div>
+          <h2 class="font-display font-bold text-4xl sm:text-5xl md:text-6xl leading-[1.02] tracking-tight">
+            Ferramentas isoladas.<br />
+            <span class="text-rose-400">Substituídas</span> por uma camada única.
+          </h2>
+          <p class="text-slate-300/90 text-base sm:text-lg font-light leading-relaxed max-w-xl">
+            Nas empresas tradicionais, a informação fica presa em planilhas manuais, e-mails e sistemas que não se conversam. O Gemini Enterprise elimina esse atrito conectando tudo em uma única camada inteligente de busca, síntese e ação.
+          </p>
+          <div class="flex flex-wrap gap-2.5 max-w-xl">
+            <span class="glass-panel px-4 py-2 rounded-full font-mono text-[11px] text-slate-200 border border-white/15">Google Drive</span>
+            <span class="glass-panel px-4 py-2 rounded-full font-mono text-[11px] text-slate-200 border border-white/15">Gmail</span>
+            <span class="glass-panel px-4 py-2 rounded-full font-mono text-[11px] text-slate-200 border border-white/15">CRM</span>
+            <span class="glass-panel px-4 py-2 rounded-full font-mono text-[11px] text-slate-200 border border-white/15">ERP</span>
+            <span class="glass-panel px-4 py-2 rounded-full font-mono text-[11px] text-slate-200 border border-white/15">Bancos de Dados</span>
+          </div>
+          <button onclick="shatterLegacyCubes()" class="interactive-target px-7 py-3.5 rounded-full bg-rose-500/20 border border-rose-400/60 text-white font-mono text-xs uppercase tracking-[0.18em] hover:bg-rose-500/35 transition-all">
+            Explodir Silos Legados
+          </button>
+        </div>
+        <div class="lg:col-span-6 hidden lg:block"></div>
+      </div>
+    </section>
+
+    <!-- ATO 03 — INTELIGÊNCIA MULTIMODAL NATIVA -->
+    <section id="act-3" class="min-h-screen w-full flex items-center px-6 md:px-16 py-24 relative">
+      <div class="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <div class="lg:col-span-6 space-y-6 reveal-act">
+          <div class="font-mono text-xs tracking-[0.25em] uppercase text-[#24C1E0]">
+            Ato 03 — Inteligência Multimodal Nativa
+          </div>
+          <h2 class="font-display font-bold text-4xl sm:text-5xl md:text-6xl leading-[1.02] tracking-tight">
+            Um único núcleo.<br />
+            <span class="specular-text">Todos os formatos.</span>
+          </h2>
+          <p class="text-slate-300/90 text-base sm:text-lg font-light leading-relaxed max-w-xl">
+            Em vez de usar uma IA diferente para cada tarefa, o Gemini Enterprise nasceu nativamente multimodal. Alterne abaixo para ver casos de uso reais e transformar o metal líquido em tempo real.
+          </p>
+
+          <div class="flex flex-wrap gap-3 pt-1" id="modality-controls">
+            <button data-mode="texto" class="modality-btn interactive-target px-5 py-2.5 rounded-full glass-panel glass-panel-active font-mono text-xs uppercase tracking-widest text-white transition-all">Texto</button>
+            <button data-mode="codigo" class="modality-btn interactive-target px-5 py-2.5 rounded-full glass-panel font-mono text-xs uppercase tracking-widest text-slate-300 hover:text-white transition-all">Código</button>
+            <button data-mode="audio" class="modality-btn interactive-target px-5 py-2.5 rounded-full glass-panel font-mono text-xs uppercase tracking-widest text-slate-300 hover:text-white transition-all">Áudio</button>
+            <button data-mode="video" class="modality-btn interactive-target px-5 py-2.5 rounded-full glass-panel font-mono text-xs uppercase tracking-widest text-slate-300 hover:text-white transition-all">Vídeo</button>
+            <button data-mode="dados" class="modality-btn interactive-target px-5 py-2.5 rounded-full glass-panel font-mono text-xs uppercase tracking-widest text-slate-300 hover:text-white transition-all">Dados</button>
+          </div>
+
+          <div id="modality-desc" class="glass-panel rounded-2xl p-6 max-w-xl">
+            <p class="font-mono text-[11px] uppercase tracking-widest text-[#24C1E0] mb-2">Caso de Uso Corporativo: Texto</p>
+            <p class="text-sm text-slate-200 leading-relaxed">
+              Leitura simultânea de contratos, políticas internas e relatórios de centenas de páginas para resumir riscos, responder perguntas e redigir documentos executivos em segundos.
+            </p>
+          </div>
+        </div>
+        <div class="lg:col-span-6 hidden lg:block"></div>
+      </div>
+    </section>
+
+    <!-- ATO 04 — AGENTES AUTÔNOMOS & FLUXOS DE TRABALHO -->
+    <section id="act-4" class="min-h-screen w-full flex items-center px-6 md:px-16 py-24 relative">
+      <div class="max-w-7xl mx-auto w-full text-center reveal-act">
+        <div class="font-mono text-xs tracking-[0.28em] uppercase text-[#A142F4] mb-4">
+          Ato 04 — Agentes Autônomos & Fluxos de Trabalho
+        </div>
+        <h2 class="font-display font-bold text-4xl sm:text-6xl md:text-7xl leading-[1.02] tracking-tight mb-6">
+          De assistentes a <span class="specular-text">agentes que executam</span>.
+        </h2>
+        <p class="max-w-3xl mx-auto text-slate-200/90 text-base sm:text-xl font-light leading-relaxed mb-10">
+          O Gemini Enterprise permite criar agentes especializados que entendem o objetivo, planejam múltiplas etapas e executam operações entre equipes — sem intervenção manual repetitiva.
+        </p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 max-w-4xl mx-auto text-left">
+          <div class="glass-panel rounded-2xl p-6 border-t-2 border-t-[#24C1E0]">
+            <div class="font-mono text-xs text-[#24C1E0] uppercase tracking-widest mb-2">01 • Planeja</div>
+            <p class="text-sm text-slate-300 leading-relaxed">Interpreta a solicitação do time, consulta fontes internas e define o plano de execução em passos claros.</p>
+          </div>
+          <div class="glass-panel rounded-2xl p-6 border-t-2 border-t-[#A142F4]">
+            <div class="font-mono text-xs text-[#A142F4] uppercase tracking-widest mb-2">02 • Executa</div>
+            <p class="text-sm text-slate-300 leading-relaxed">Aciona ferramentas, atualiza registros, gera relatórios e dispara aprovações automaticamente.</p>
+          </div>
+          <div class="glass-panel rounded-2xl p-6 border-t-2 border-t-emerald-400">
+            <div class="font-mono text-xs text-emerald-400 uppercase tracking-widest mb-2">03 • Escala</div>
+            <p class="text-sm text-slate-300 leading-relaxed">Opera 24/7 com contexto amplo de 2M+ tokens e latência média de 42ms entre departamentos.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ATO 05 — ESTÚDIO INTERATIVO DE DEMONSTRAÇÕES -->
+    <section id="act-5" class="min-h-screen w-full flex items-center px-6 md:px-16 py-24 relative">
+      <div class="max-w-7xl mx-auto w-full">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 reveal-act">
+          <div>
+            <div class="font-mono text-xs tracking-[0.25em] uppercase text-[#24C1E0] mb-3">
+              Ato 05 — Estúdio Interativo de Demonstrações
+            </div>
+            <h2 class="font-display font-bold text-4xl sm:text-5xl tracking-tight">
+              O Gemini Enterprise na <span class="specular-text">prática</span>.
+            </h2>
+          </div>
+          <span class="font-mono text-[11px] uppercase tracking-widest text-slate-400">
+            100% simulado no navegador • Sem APIs externas
+          </span>
+        </div>
+
+        <div class="glass-panel rounded-3xl overflow-hidden border border-white/10">
+          <div class="flex flex-wrap border-b border-white/10 bg-white/[0.02]">
+            <button onclick="switchDemoTab('finance')" id="tab-finance" class="demo-tab interactive-target px-6 py-4 font-mono text-xs uppercase tracking-widest border-b-2 border-[#24C1E0] text-white bg-[#24C1E0]/10 transition-all">
+              01. Análise Financeira
+            </button>
+            <button onclick="switchDemoTab('code')" id="tab-code" class="demo-tab interactive-target px-6 py-4 font-mono text-xs uppercase tracking-widest border-b-2 border-transparent text-slate-400 hover:text-white transition-all">
+              02. Engenharia Autônoma
+            </button>
+            <button onclick="switchDemoTab('global')" id="tab-global" class="demo-tab interactive-target px-6 py-4 font-mono text-xs uppercase tracking-widest border-b-2 border-transparent text-slate-400 hover:text-white transition-all">
+              03. Orquestração Global
+            </button>
+          </div>
+
+          <div id="demo-finance" class="demo-pane p-6 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div class="lg:col-span-5 space-y-4">
+              <div class="inline-flex items-center gap-2 font-mono text-[11px] text-[#24C1E0] uppercase tracking-widest">
+                <span class="w-2 h-2 rounded-full bg-[#24C1E0] animate-pulse"></span>
+                Insights Executivos
+              </div>
+              <h3 class="font-display text-2xl md:text-3xl font-semibold">Previsão de Liquidez & Risco</h3>
+              <p class="text-xs text-slate-300/90 leading-relaxed">
+                <strong class="text-white">Problema:</strong> Fechamento mensal lento com 480 planilhas regionais.<br/>
+                <strong class="text-[#24C1E0]">Gemini Enterprise:</strong> Consolida dados automaticamente e aponta desvios de margem.<br/>
+                <strong class="text-emerald-400">Resultado:</strong> Decisões financeiras 10x mais rápidas.
+              </p>
+              <button onclick="runFinanceSim()" class="interactive-target px-6 py-3 rounded-full bg-[#4285F4]/25 border border-[#4285F4]/60 text-white font-mono text-xs uppercase tracking-widest hover:bg-[#4285F4]/40 transition-all">
+                Executar Simulação
+              </button>
+              <div id="finance-log" class="font-mono text-xs text-slate-300/90 bg-black/45 border border-white/10 rounded-xl p-4 min-h-[64px]">
+                > Aguardando disparo...
+              </div>
+            </div>
+            <div class="lg:col-span-7 bg-black/40 border border-white/10 rounded-2xl p-6">
+              <div class="flex items-center justify-between mb-5 font-mono text-xs text-slate-400">
+                <span>EFICIÊNCIA OPERACIONAL</span>
+                <span id="finance-metric" class="text-[#24C1E0] font-semibold">+28.4%</span>
+              </div>
+              <div class="flex items-end justify-between gap-2 sm:gap-4 h-48 pt-4" id="finance-bars">
+                <div class="flex-1 bg-gradient-to-t from-[#4285F4]/40 to-[#24C1E0] rounded-t-md transition-all duration-700" style="height: 38%"></div>
+                <div class="flex-1 bg-gradient-to-t from-[#4285F4]/40 to-[#24C1E0] rounded-t-md transition-all duration-700" style="height: 55%"></div>
+                <div class="flex-1 bg-gradient-to-t from-[#4285F4]/40 to-[#24C1E0] rounded-t-md transition-all duration-700" style="height: 44%"></div>
+                <div class="flex-1 bg-gradient-to-t from-[#4285F4]/40 to-[#24C1E0] rounded-t-md transition-all duration-700" style="height: 70%"></div>
+                <div class="flex-1 bg-gradient-to-t from-[#A142F4]/50 to-[#24C1E0] rounded-t-md transition-all duration-700" style="height: 82%"></div>
+                <div class="flex-1 bg-gradient-to-t from-[#A142F4]/60 to-white rounded-t-md transition-all duration-700" style="height: 95%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="demo-code" class="demo-pane hidden p-6 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div class="lg:col-span-5 space-y-4">
+              <div class="inline-flex items-center gap-2 font-mono text-[11px] text-[#A142F4] uppercase tracking-widest">
+                <span class="w-2 h-2 rounded-full bg-[#A142F4] animate-pulse"></span>
+                Refatoração Autônoma
+              </div>
+              <h3 class="font-display text-2xl md:text-3xl font-semibold">Engenharia em Escala</h3>
+              <p class="text-xs text-slate-300/90 leading-relaxed">
+                <strong class="text-white">Problema:</strong> Gargalos de performance em serviços críticos.<br/>
+                <strong class="text-[#A142F4]">Gemini Enterprise:</strong> Analisa o repositório, refatora o código e valida testes.<br/>
+                <strong class="text-emerald-400">Resultado:</strong> Menos 89% de latência com 100% dos testes aprovados.
+              </p>
+              <button onclick="runCodeSim()" class="interactive-target px-6 py-3 rounded-full bg-[#A142F4]/25 border border-[#A142F4]/60 text-white font-mono text-xs uppercase tracking-widest hover:bg-[#A142F4]/40 transition-all">
+                Executar Simulação
+              </button>
+            </div>
+            <div class="lg:col-span-7 bg-[#05070e] border border-white/10 rounded-2xl p-5 font-mono text-xs md:text-sm overflow-x-auto">
+              <pre id="code-terminal" class="text-slate-300 leading-relaxed whitespace-pre-wrap"><span class="text-slate-500">// Clique em Executar Simulação para refatorar</span>
+<span class="text-[#A142F4]">async function</span> <span class="text-[#24C1E0]">processStream</span>(batch) {
+  <span class="text-[#A142F4]">return</span> batch.map(item => syncWrite(item));
+}</pre>
+            </div>
+          </div>
+
+          <div id="demo-global" class="demo-pane hidden p-6 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div class="lg:col-span-5 space-y-4">
+              <div class="inline-flex items-center gap-2 font-mono text-[11px] text-emerald-400 uppercase tracking-widest">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                Roteamento Multi-Região
+              </div>
+              <h3 class="font-display text-2xl md:text-3xl font-semibold">Orquestração Global</h3>
+              <p class="text-xs text-slate-300/90 leading-relaxed">
+                <strong class="text-white">Problema:</strong> Equipes globais operando em fusos e idiomas diferentes.<br/>
+                <strong class="text-emerald-400">Gemini Enterprise:</strong> Sincroniza atendimento, dados e decisões em tempo real.<br/>
+                <strong class="text-[#24C1E0]">Resultado:</strong> Resposta unificada abaixo de 40ms em 4 continentes.
+              </p>
+              <button onclick="runGlobalSim()" class="interactive-target px-6 py-3 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-white font-mono text-xs uppercase tracking-widest hover:bg-emerald-500/35 transition-all">
+                Executar Simulação
+              </button>
+            </div>
+            <div class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3" id="global-nodes">
+              <div class="global-card glass-panel rounded-xl p-4 text-center transition-all duration-300">
+                <div class="font-mono text-[10px] text-slate-400">GRU • BR</div>
+                <div class="font-display text-lg font-bold text-[#24C1E0] mt-1">18ms</div>
+              </div>
+              <div class="global-card glass-panel rounded-xl p-4 text-center transition-all duration-300">
+                <div class="font-mono text-[10px] text-slate-400">JFK • US</div>
+                <div class="font-display text-lg font-bold text-[#24C1E0] mt-1">24ms</div>
+              </div>
+              <div class="global-card glass-panel rounded-xl p-4 text-center transition-all duration-300">
+                <div class="font-mono text-[10px] text-slate-400">LHR • UK</div>
+                <div class="font-display text-lg font-bold text-[#24C1E0] mt-1">31ms</div>
+              </div>
+              <div class="global-card glass-panel rounded-xl p-4 text-center transition-all duration-300">
+                <div class="font-mono text-[10px] text-slate-400">HND • JP</div>
+                <div class="font-display text-lg font-bold text-[#24C1E0] mt-1">39ms</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ATO 06 — SEGURANÇA, PRIVACIDADE E GOVERNANÇA -->
+    <section id="act-6" class="min-h-screen w-full flex items-center px-6 md:px-16 py-24 relative">
+      <div class="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <div class="lg:col-span-6 hidden lg:block"></div>
+        <div class="lg:col-span-6 space-y-6 reveal-act">
+          <div class="font-mono text-xs tracking-[0.25em] uppercase text-emerald-400">
+            Ato 06 — Segurança, Privacidade e Governança
+          </div>
+          <h2 class="font-display font-bold text-4xl sm:text-5xl md:text-6xl leading-[1.02] tracking-tight">
+            Seus dados.<br />
+            <span class="specular-text">Sempre sob seu controle.</span>
+          </h2>
+          <p class="text-slate-300/90 text-base sm:text-lg font-light leading-relaxed">
+            No Gemini Enterprise, informações corporativas permanecem dentro do perímetro da sua organização e <strong class="text-white font-medium">nunca são usadas para treinar modelos públicos</strong>.
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div class="glass-panel rounded-xl p-4">
+              <div class="font-mono text-emerald-400 uppercase tracking-widest mb-1">Controle de Acesso</div>
+              <p class="text-slate-300">Permissões granulares alinhadas ao perfil de cada usuário e departamento.</p>
+            </div>
+            <div class="glass-panel rounded-xl p-4">
+              <div class="font-mono text-[#24C1E0] uppercase tracking-widest mb-1">Auditoria & Compliance</div>
+              <p class="text-slate-300">Logs completos, criptografia ponta a ponta e conformidade corporativa global.</p>
+            </div>
+          </div>
+          <button onclick="spawnThreatMeteor()" class="interactive-target px-7 py-3.5 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-white font-mono text-xs uppercase tracking-[0.18em] hover:bg-emerald-500/35 transition-all">
+            Testar Impacto no Escudo
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ATO 07 — CONCLUSÃO & IMPACTO GLOBAL -->
+    <section id="act-7" class="min-h-screen w-full flex flex-col items-center justify-center px-6 text-center relative py-24">
+      <div class="max-w-5xl mx-auto w-full reveal-act">
+        <div class="font-mono text-xs tracking-[0.3em] uppercase text-[#24C1E0] mb-5">
+          Ato 07 — Conclusão & Impacto Global
+        </div>
+        <h2 class="font-display font-bold text-4xl sm:text-6xl md:text-7xl leading-[1.02] tracking-tight mb-6">
+          <span class="specular-text">Gemini Enterprise</span>
+        </h2>
+        <p class="max-w-3xl mx-auto text-slate-200/90 text-lg sm:text-2xl font-light leading-relaxed mb-12">
+          A base para transformar organizações tradicionais em operações <strong class="text-white font-medium">AI-first</strong>: mais rápidas, conectadas, seguras e preparadas para o futuro.
+        </p>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-12">
+          <div class="glass-panel rounded-2xl p-6">
+            <div class="font-display font-bold text-3xl sm:text-4xl text-white"><span class="counter" data-target="42">0</span><span class="text-[#24C1E0] text-xl">ms</span></div>
+            <div class="font-mono text-[10px] uppercase tracking-widest text-slate-400 mt-1">Latência</div>
+          </div>
+          <div class="glass-panel rounded-2xl p-6">
+            <div class="font-display font-bold text-3xl sm:text-4xl text-white"><span class="counter" data-target="2">0</span><span class="text-[#24C1E0] text-xl">M+</span></div>
+            <div class="font-mono text-[10px] uppercase tracking-widest text-slate-400 mt-1">Contexto</div>
+          </div>
+          <div class="glass-panel rounded-2xl p-6">
+            <div class="font-display font-bold text-3xl sm:text-4xl text-white"><span class="counter" data-target="10">0</span><span class="text-[#A142F4] text-xl">x</span></div>
+            <div class="font-mono text-[10px] uppercase tracking-widest text-slate-400 mt-1">Velocidade</div>
+          </div>
+          <div class="glass-panel rounded-2xl p-6">
+            <div class="font-display font-bold text-3xl sm:text-4xl text-white"><span class="counter" data-target="99.99" data-decimals="2">0</span><span class="text-emerald-400 text-xl">%</span></div>
+            <div class="font-mono text-[10px] uppercase tracking-widest text-slate-400 mt-1">Uptime</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-4">
+          <button onclick="triggerSupernova()" class="interactive-target px-9 py-4 rounded-full bg-[#A142F4]/30 border border-[#A142F4]/70 text-white font-mono text-xs tracking-[0.18em] uppercase hover:bg-[#A142F4]/50 transition-all">
+            Detonar Supernova
+          </button>
+          <button onclick="replayFullIntro()" class="interactive-target px-10 py-4 rounded-full bg-white text-[#030307] font-display font-bold text-sm tracking-[0.16em] uppercase hover:scale-105 transition-transform shadow-[0_0_50px_rgba(36,193,224,0.45)]">
+            Rever Apresentação Completa
+          </button>
+        </div>
+
+        <!-- Crédito da Criadora -->
+        <div class="mt-20 pt-8 border-t border-white/10 flex flex-col items-center gap-2">
+          <span class="font-mono text-[10px] tracking-[0.32em] uppercase text-slate-400">
+            Experiência Concebida &amp; Desenvolvida por
+          </span>
+          <div class="font-display font-bold text-2xl sm:text-3xl tracking-[0.14em] uppercase specular-text drop-shadow-[0_0_25px_rgba(36,193,224,0.45)]">
+            Lamis Saad
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- MOTOR WEBGL / THREE.JS + SHADERS GLSL + GSAP              -->
+  <!-- ========================================================= -->
+  <script>
+    gsap.registerPlugin(ScrollTrigger);
+
+    // ---------------------------------------------------------
+    // 1. CURSOR MAGNÉTICO & DETONAÇÃO AO CLICAR
+    // ---------------------------------------------------------
+    const cursorDot = document.getElementById('custom-cursor');
+    const cursorRing = document.getElementById('custom-cursor-ring');
+    let mouseX = window.innerWidth / 2;
+    let mouseY = window.innerHeight / 2;
+    let ringX = mouseX;
+    let ringY = mouseY;
+
+    window.addEventListener('mousemove', (e) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+      cursorDot.style.left = `${mouseX}px`;
+      cursorDot.style.top = `${mouseY}px`;
+    });
+
+    function animateCursor() {
+      ringX += (mouseX - ringX) * 0.14;
+      ringY += (mouseY - ringY) * 0.14;
+      cursorRing.style.left = `${ringX}px`;
+      cursorRing.style.top = `${ringY}px`;
+      requestAnimationFrame(animateCursor);
+    }
+    animateCursor();
+
+    document.querySelectorAll('.interactive-target, button').forEach(el => {
+      el.addEventListener('mouseenter', () => document.body.classList.add('cursor-hover'));
+      el.addEventListener('mouseleave', () => document.body.classList.remove('cursor-hover'));
+    });
+
+    // Clique em qualquer lugar cria onda de choque visual
+    window.addEventListener('click', (e) => {
+      const wave = document.createElement('div');
+      wave.className = 'click-shockwave';
+      wave.style.left = `${e.clientX}px`;
+      wave.style.top = `${e.clientY}px`;
+      document.body.appendChild(wave);
+      setTimeout(() => wave.remove(), 700);
+    });
+
+    // ---------------------------------------------------------
+    // 2. CONFIGURAÇÃO THREE.JS
+    // ---------------------------------------------------------
+    const canvas = document.getElementById('webgl-canvas');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x030307, 0.036);
+
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 160);
+    camera.position.set(0, 1.2, 12);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    renderer.setClearColor(0x030307, 1);
+
+    const ambientLight = new THREE.AmbientLight(0x1e293b, 0.9);
+    scene.add(ambientLight);
+    const keyLight = new THREE.PointLight(0x24C1E0, 4.2, 55);
+    keyLight.position.set(6, 7, 10);
+    scene.add(keyLight);
+    const rimLight = new THREE.PointLight(0xA142F4, 3.8, 55);
+    rimLight.position.set(-7, -4, 6);
+    scene.add(rimLight);
+
+    // Camera Shake helper
+    let shakeIntensity = 0;
+    function addScreenShake(amount = 0.35) {
+      shakeIntensity = Math.max(shakeIntensity, amount);
+    }
+
+    function flashScreen(color = 'rgba(255,255,255,0.85)', duration = 0.45) {
+      const flash = document.getElementById('impact-flash');
+      flash.style.background = `radial-gradient(circle, ${color} 0%, rgba(36,193,224,0.35) 45%, transparent 100%)`;
+      gsap.fromTo(flash, { opacity: 0.95 }, { opacity: 0, duration, ease: 'power3.out' });
+    }
+
+    // ---------------------------------------------------------
+    // 3. SISTEMA DE ONDAS DE CHOQUE 3D (SHOCKWAVE RINGS)
+    // ---------------------------------------------------------
+    const shockwaves = [];
+    function triggerShockwaveBurst(x, y, z, colorHex = 0x24C1E0, scaleMax = 1.0) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.35, 0.52, 48),
+        new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
+      );
+      ring.position.set(x, y, z);
+      ring.rotation.x = -Math.PI / 2;
+      scene.add(ring);
+      shockwaves.push({ mesh: ring, speed: 0.38 * scaleMax, maxScale: 16 * scaleMax });
+      addScreenShake(0.28 * scaleMax);
+    }
+
+    // ---------------------------------------------------------
+    // 4. ESTRELA GEMINI 3D + SHADER DE METAL LÍQUIDO
+    // ---------------------------------------------------------
+    const starShape = new THREE.Shape();
+    const s = 2.0;
+    starShape.moveTo(0, s);
+    starShape.quadraticCurveTo(0.28, 0.28, s, 0);
+    starShape.quadraticCurveTo(0.28, -0.28, 0, -s);
+    starShape.quadraticCurveTo(-0.28, -0.28, -s, 0);
+    starShape.quadraticCurveTo(-0.28, 0.28, 0, s);
+
+    const starGeom = new THREE.ExtrudeGeometry(starShape, {
+      depth: 0.25, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.08, bevelThickness: 0.08
+    });
+    starGeom.center();
+
+    const geminiStar = new THREE.Mesh(
+      starGeom,
+      new THREE.MeshPhysicalMaterial({
+        color: 0xe2e8f0, emissive: 0x2563eb, emissiveIntensity: 0.45,
+        metalness: 0.92, roughness: 0.1, transparent: true, opacity: 0
+      })
+    );
+    scene.add(geminiStar);
+
+    // Shader de Metal Líquido (Ato 03)
+    const liquidUniforms = {
+      uTime: { value: 0 },
+      uMouse: { value: new THREE.Vector2(0, 0) },
+      uColorA: { value: new THREE.Color('#4285F4') },
+      uColorB: { value: new THREE.Color('#24C1E0') },
+      uColorC: { value: new THREE.Color('#A142F4') },
+      uDistort: { value: 0.3 }
+    };
+    const liquidCore = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.75, 5),
+      new THREE.ShaderMaterial({
+        uniforms: liquidUniforms,
+        transparent: true,
+        vertexShader: `
+          uniform float uTime; uniform vec2 uMouse; uniform float uDistort;
+          varying vec3 vNormal; varying vec3 vPos; varying float vWave;
+          void main() {
+            vec3 p = position;
+            float w = sin(p.x * 3.2 + uTime * 1.7) * cos(p.y * 3.2 + uTime * 1.3) * sin(p.z * 3.0 + uTime);
+            p += normal * (w * uDistort + sin((p.x + uMouse.x * 2.5) * 2.0 + uTime) * 0.12);
+            vNormal = normalize(normalMatrix * normal);
+            vPos = (modelViewMatrix * vec4(p, 1.0)).xyz;
+            vWave = w;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColorA; uniform vec3 uColorB; uniform vec3 uColorC;
+          varying vec3 vNormal; varying vec3 vPos; varying float vWave;
+          void main() {
+            vec3 vd = normalize(-vPos);
+            float f = pow(1.0 - max(dot(vd, vNormal), 0.0), 2.8);
+            vec3 col = mix(uColorA, uColorC, smoothstep(-0.6, 0.6, vWave));
+            col = mix(col * 0.4, uColorB, f * 1.3);
+            col += vec3(1.0) * pow(f, 5.0) * 0.75;
+            gl_FragColor = vec4(col, 0.9);
+          }
+        `
+      })
+    );
+    liquidCore.scale.set(0.01, 0.01, 0.01);
+    scene.add(liquidCore);
+
+    // ---------------------------------------------------------
+    // 5. MONOLITOS / METEOROS EM QUEDA (PRÉ-INTRO)
+    // ---------------------------------------------------------
+    const meteorGroup = new THREE.Group();
+    const meteorGeom = new THREE.OctahedronGeometry(0.45, 0);
+    const meteors = [];
+    for (let i = 0; i < 28; i++) {
+      const m = new THREE.Mesh(
+        meteorGeom,
+        new THREE.MeshStandardMaterial({
+          color: i % 2 === 0 ? 0x24C1E0 : 0xA142F4,
+          emissive: i % 2 === 0 ? 0x4285F4 : 0x7B61FF,
+          emissiveIntensity: 0.9,
+          metalness: 0.85, roughness: 0.15
+        })
+      );
+      m.position.set((Math.random() - 0.5) * 18, 12 + Math.random() * 14, (Math.random() - 0.5) * 8);
+      m.scale.set(0.4 + Math.random() * 0.8, 0.8 + Math.random() * 1.4, 0.4 + Math.random() * 0.8);
+      m.visible = false;
+      meteorGroup.add(m);
+      meteors.push(m);
+    }
+    scene.add(meteorGroup);
+
+    // ---------------------------------------------------------
+    // 6. CUBOS LEGADOS CAINDO & ESTILHAÇANDO (ATO 02)
+    // ---------------------------------------------------------
+    const legacyGroup = new THREE.Group();
+    const legacyCubes = [];
+    const cubeGeom = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+    const cubeMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, wireframe: true, transparent: true, opacity: 0.0 });
+    for (let i = 0; i < 18; i++) {
+      const c = new THREE.Mesh(cubeGeom, cubeMat.clone());
+      c.position.set(1.2 + Math.random() * 6, 4 + Math.random() * 6, (Math.random() - 0.5) * 5);
+      c.userData = { velY: 0, homeY: c.position.y, rotSpeed: (Math.random() - 0.5) * 0.05 };
+      legacyGroup.add(c);
+      legacyCubes.push(c);
+    }
+    scene.add(legacyGroup);
+
+    function shatterLegacyCubes() {
+      flashScreen('rgba(244,63,94,0.65)', 0.4);
+      triggerShockwaveBurst(3.2, -1.2, 0, 0xf43f5e, 1.15);
+      legacyCubes.forEach(c => {
+        gsap.to(c.position, {
+          x: c.position.x + (Math.random() - 0.5) * 9,
+          y: -5 + Math.random() * 11,
+          z: c.position.z + (Math.random() - 0.5) * 7,
+          duration: 1.0, ease: 'power3.out'
+        });
+        gsap.to(c.scale, { x: 0.1, y: 0.1, z: 0.1, duration: 0.9, ease: 'power2.in' });
+        gsap.to(c.material, { opacity: 0, duration: 0.9, onComplete: () => {
+          c.position.set(1.2 + Math.random() * 6, 6 + Math.random() * 5, (Math.random() - 0.5) * 5);
+          c.scale.set(1, 1, 1);
+          gsap.to(c.material, { opacity: 0.75, duration: 0.6 });
+        }});
+      });
+    }
+
+    // ---------------------------------------------------------
+    // 7. ESCUDO GEODÉSICO & METEOROS DE AMEAÇA (ATO 06)
+    // ---------------------------------------------------------
+    const shieldMat = new THREE.MeshBasicMaterial({ color: 0x10b981, wireframe: true, transparent: true, opacity: 0 });
+    const quantumShield = new THREE.Mesh(new THREE.IcosahedronGeometry(3.2, 2), shieldMat);
+    quantumShield.position.set(-2.8, 0, 0);
+    scene.add(quantumShield);
+
+    const threats = [];
+    function spawnThreatMeteor() {
+      const m = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.28, 0),
+        new THREE.MeshBasicMaterial({ color: 0xef4444 })
+      );
+      m.position.set(6, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 2);
+      scene.add(m);
+      threats.push(m);
+      gsap.to(m.position, {
+        x: -0.2, y: (Math.random() - 0.5) * 1.5, z: 0,
+        duration: 0.55, ease: 'power2.in',
+        onComplete: () => {
+          triggerShockwaveBurst(-0.3, m.position.y, 0, 0x24C1E0, 0.55);
+          addScreenShake(0.18);
+          scene.remove(m);
+        }
+      });
+    }
+
+    // ---------------------------------------------------------
+    // 8. CAMPO DE PARTÍCULAS 3D (TEMPESTADE / SUPERNOVA)
+    // ---------------------------------------------------------
+    const particleCount = 2600;
+    const posArr = new Float32Array(particleCount * 3);
+    const colArr = new Float32Array(particleCount * 3);
+    const c1 = new THREE.Color('#4285F4'), c2 = new THREE.Color('#24C1E0'), c3 = new THREE.Color('#A142F4');
+    for (let i = 0; i < particleCount; i++) {
+      const i3 = i * 3;
+      posArr[i3] = (Math.random() - 0.5) * 46;
+      posArr[i3 + 1] = (Math.random() - 0.5) * 34;
+      posArr[i3 + 2] = (Math.random() - 0.5) * 56;
+      const mc = i % 3 === 0 ? c1 : (i % 3 === 1 ? c2 : c3);
+      colArr[i3] = mc.r; colArr[i3 + 1] = mc.g; colArr[i3 + 2] = mc.b;
+    }
+    const pGeom = new THREE.BufferGeometry();
+    pGeom.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+    pGeom.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+    const particleField = new THREE.Points(
+      pGeom,
+      new THREE.PointsMaterial({ size: 0.08, vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+    );
+    scene.add(particleField);
+
+    // ---------------------------------------------------------
+    // 9. SHOW DA PRÉ-INTRO (QUEDA -> IMPACTO -> FORJA GEMINI)
+    // ---------------------------------------------------------
+    let inPreIntro = true;
+    function runPreIntroShow() {
+      inPreIntro = true;
+      document.body.classList.add('pre-intro-active');
+      const ui = document.getElementById('pre-intro-ui');
+      const overlay = document.getElementById('pre-intro-overlay');
+      overlay.classList.remove('hidden-intro');
+      gsap.set(ui, { opacity: 0, y: 30 });
+      gsap.set(geminiStar.scale, { x: 0.01, y: 0.01, z: 0.01 });
+      gsap.set(geminiStar.material, { opacity: 0 });
+      gsap.set(liquidCore.scale, { x: 0.01, y: 0.01, z: 0.01 });
+
+      // Dispara queda dos meteoros
+      meteors.forEach((m, idx) => {
+        m.visible = true;
+        m.position.set((Math.random() - 0.5) * 18, 12 + Math.random() * 12, (Math.random() - 0.5) * 7);
+        gsap.to(m.position, {
+          y: -3.2,
+          duration: 0.65 + (idx % 5) * 0.12,
+          delay: idx * 0.03,
+          ease: 'power3.in',
+          onComplete: () => {
+            if (idx % 4 === 0) triggerShockwaveBurst(m.position.x, -3.1, m.position.z, idx % 2 === 0 ? 0x24C1E0 : 0xA142F4, 0.7);
+          }
+        });
+      });
+
+      // Grande impacto + pausa gravidade zero + forja da estrela Gemini
+      gsap.delayedCall(1.35, () => {
+        flashScreen('rgba(255,255,255,0.95)', 0.55);
+        addScreenShake(0.6);
+        triggerShockwaveBurst(0, -3.0, 0, 0x24C1E0, 1.5);
+        meteors.forEach(m => {
+          gsap.to(m.position, {
+            x: (Math.random() - 0.5) * 1.4,
+            y: (Math.random() - 0.5) * 1.4,
+            z: (Math.random() - 0.5) * 1.2,
+            duration: 1.0, ease: 'expo.inOut',
+            onComplete: () => { m.visible = false; }
+          });
+        });
+        gsap.to(geminiStar.material, { opacity: 0.98, duration: 0.6, delay: 0.45 });
+        gsap.to(geminiStar.scale, { x: 1.15, y: 1.15, z: 1.15, duration: 1.1, delay: 0.45, ease: 'elastic.out(1, 0.65)' });
+        gsap.to(ui, { opacity: 1, y: 0, duration: 0.9, delay: 0.85, ease: 'power3.out' });
+      });
+    }
+
+    function enterExperience() {
+      inPreIntro = false;
+      flashScreen('rgba(36,193,224,0.65)', 0.5);
+      triggerShockwaveBurst(0, 0, 0, 0x4285F4, 1.4);
+      document.getElementById('pre-intro-overlay').classList.add('hidden-intro');
+      document.body.classList.remove('pre-intro-active');
+      document.getElementById('main-header').style.opacity = '1';
+      document.getElementById('side-nav').style.opacity = '1';
+      document.getElementById('main-content').style.opacity = '1';
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function replayFullIntro() {
+      document.getElementById('main-header').style.opacity = '0';
+      document.getElementById('side-nav').style.opacity = '0';
+      document.getElementById('main-content').style.opacity = '0';
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      runPreIntroShow();
+    }
+
+    window.addEventListener('load', () => {
+      setTimeout(runPreIntroShow, 200);
+    });
+
+    // ---------------------------------------------------------
+    // 10. COREOGRAFIA DE SCROLL (7 ATOS)
+    // ---------------------------------------------------------
+    let currentAct = 0;
+    let scrollProgress = 0;
+    window.addEventListener('scroll', () => {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      scrollProgress = maxScroll > 0 ? window.scrollY / maxScroll : 0;
+      document.getElementById('scroll-progress-bar').style.width = `${scrollProgress * 100}%`;
+    });
+
+    const actIds = ['act-1', 'act-2', 'act-3', 'act-4', 'act-5', 'act-6', 'act-7'];
+    actIds.forEach((id, index) => {
+      ScrollTrigger.create({
+        trigger: `#${id}`,
+        start: 'top center', end: 'bottom center',
+        onEnter: () => updateActiveAct(index),
+        onEnterBack: () => updateActiveAct(index)
+      });
+    });
+
+    function updateActiveAct(index) {
+      currentAct = index;
+      document.getElementById('header-act-num').textContent = `0${index + 1}`;
+      document.querySelectorAll('.act-dot .dot-line').forEach((line, i) => {
+        line.classList.toggle('w-6', i === index);
+        line.classList.toggle('bg-[#24C1E0]', i === index);
+        line.classList.toggle('w-3', i !== index);
+        line.classList.toggle('bg-white/30', i !== index);
+      });
+
+      if (index === 0) {
+        gsap.to(geminiStar.scale, { x: 1.0, y: 1.0, z: 1.0, duration: 0.9 });
+        gsap.to(liquidCore.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.7 });
+        legacyCubes.forEach(c => gsap.to(c.material, { opacity: 0, duration: 0.5 }));
+        gsap.to(shieldMat, { opacity: 0, duration: 0.6 });
+      } else if (index === 1) {
+        gsap.to(geminiStar.scale, { x: 0.35, y: 0.35, z: 0.35, duration: 0.8 });
+        legacyCubes.forEach(c => gsap.to(c.material, { opacity: 0.78, duration: 0.7 }));
+        gsap.to(shieldMat, { opacity: 0, duration: 0.6 });
+      } else if (index === 2) {
+        legacyCubes.forEach(c => gsap.to(c.material, { opacity: 0, duration: 0.5 }));
+        gsap.to(liquidCore.scale, { x: 1.1, y: 1.1, z: 1.1, duration: 1.0, ease: 'elastic.out(1, 0.7)' });
+        gsap.to(liquidCore.position, { x: 2.9, y: 0, duration: 1.0 });
+        gsap.to(geminiStar.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.6 });
+      } else if (index === 3) {
+        gsap.to(liquidCore.scale, { x: 0.3, y: 0.3, z: 0.3, duration: 0.8 });
+        triggerShockwaveBurst(0, 0, -2, 0xA142F4, 1.2);
+      } else if (index === 4) {
+        gsap.to(liquidCore.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.6 });
+        gsap.to(shieldMat, { opacity: 0, duration: 0.6 });
+      } else if (index === 5) {
+        gsap.to(shieldMat, { opacity: 0.52, duration: 0.9 });
+        spawnThreatMeteor();
+      } else if (index === 6) {
+        gsap.to(shieldMat, { opacity: 0.15, duration: 0.8 });
+        gsap.to(geminiStar.scale, { x: 1.1, y: 1.1, z: 1.1, duration: 1.0 });
+        triggerSupernova();
+      }
+    }
+
+    function triggerSupernova() {
+      flashScreen('rgba(161,66,244,0.8)', 0.7);
+      triggerShockwaveBurst(0, 0, 0, 0x24C1E0, 1.8);
+      triggerShockwaveBurst(0, 0, 0, 0xA142F4, 1.4);
+      addScreenShake(0.5);
+    }
+
+    // Revelações e contadores
+    document.querySelectorAll('.reveal-act').forEach(el => {
+      gsap.from(el, { y: 36, opacity: 0, duration: 0.85, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 84%' } });
+    });
+    document.querySelectorAll('.counter').forEach(counter => {
+      const target = parseFloat(counter.dataset.target);
+      const decimals = parseInt(counter.dataset.decimals || '0', 10);
+      ScrollTrigger.create({
+        trigger: counter, start: 'top 90%', once: true,
+        onEnter: () => {
+          const obj = { val: 0 };
+          gsap.to(obj, { val: target, duration: 1.7, ease: 'power2.out', onUpdate: () => {
+            counter.textContent = decimals > 0 ? obj.val.toFixed(decimals) : Math.round(obj.val);
+          }});
+        }
+      });
+    });
+
+    // Modalidades (Ato 03) com explosão ao trocar
+    const modalityData = {
+      texto: { title: 'Caso de Uso Corporativo: Texto', desc: 'Leitura simultânea de contratos, políticas internas e relatórios de centenas de páginas para resumir riscos, responder perguntas e redigir documentos executivos em segundos.', cA: '#4285F4', cB: '#24C1E0', cC: '#A142F4', d: 0.3, hex: 0x24C1E0 },
+      codigo: { title: 'Caso de Uso Corporativo: Código', desc: 'Entende repositórios inteiros, explica arquiteturas legadas, gera testes automatizados e acelera a entrega de software com revisão contínua.', cA: '#A142F4', cB: '#24C1E0', cC: '#3b82f6', d: 0.45, hex: 0xA142F4 },
+      audio: { title: 'Caso de Uso Corporativo: Áudio', desc: 'Transcreve e resume reuniões executivas e chamadas de atendimento, extraindo decisões, responsáveis e próximos passos automaticamente.', cA: '#06b6d4', cB: '#a78bfa', cC: '#4285F4', d: 0.58, hex: 0x06b6d4 },
+      video: { title: 'Caso de Uso Corporativo: Vídeo', desc: 'Analisa longas gravações de treinamentos, inspeções e eventos para localizar exatamente o momento e o contexto que a equipe precisa.', cA: '#3b82f6', cB: '#22d3ee', cC: '#ec4899', d: 0.38, hex: 0xec4899 },
+      dados: { title: 'Caso de Uso Corporativo: Dados', desc: 'Cruza informações de planilhas, ERPs e data warehouses em linguagem natural para gerar previsões, gráficos e alertas estratégicos.', cA: '#10b981', cB: '#24C1E0', cC: '#4285F4', d: 0.34, hex: 0x10b981 }
+    };
+
+    document.querySelectorAll('.modality-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.modality-btn').forEach(b => { b.classList.remove('glass-panel-active', 'text-white'); b.classList.add('text-slate-300'); });
+        btn.classList.add('glass-panel-active', 'text-white');
+        const m = modalityData[btn.dataset.mode];
+        document.getElementById('modality-desc').innerHTML = `<p class="font-mono text-[11px] uppercase tracking-widest text-[#24C1E0] mb-2">${m.title}</p><p class="text-sm text-slate-300 leading-relaxed">${m.desc}</p>`;
+        gsap.to(liquidUniforms.uColorA.value, new THREE.Color(m.cA));
+        gsap.to(liquidUniforms.uColorB.value, new THREE.Color(m.cB));
+        gsap.to(liquidUniforms.uColorC.value, new THREE.Color(m.cC));
+        gsap.to(liquidUniforms.uDistort, { value: m.d, duration: 0.7 });
+        triggerShockwaveBurst(2.9, 0, 0, m.hex, 0.9);
+      });
+    });
+
+    // Demos (Ato 05)
+    function switchDemoTab(tab) {
+      document.querySelectorAll('.demo-pane').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`demo-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.demo-tab').forEach(t => { t.classList.remove('border-[#24C1E0]', 'text-white', 'bg-[#24C1E0]/10'); t.classList.add('border-transparent', 'text-slate-400'); });
+      const active = document.getElementById(`tab-${tab}`);
+      active.classList.add('border-[#24C1E0]', 'text-white', 'bg-[#24C1E0]/10');
+      active.classList.remove('border-transparent', 'text-slate-400');
+    }
+
+    function runFinanceSim() {
+      triggerShockwaveBurst(0, 0, 0, 0x24C1E0, 0.8);
+      document.getElementById('finance-log').innerHTML = '> Varrendo 480 relatórios regionais...';
+      setTimeout(() => {
+        document.getElementById('finance-log').innerHTML = '> Oportunidade de +11.2% de margem detectada em EMEA.';
+        document.getElementById('finance-metric').textContent = '+39.6%';
+        document.querySelectorAll('#finance-bars > div').forEach(b => { b.style.height = `${35 + Math.floor(Math.random() * 62)}%`; });
+      }, 550);
+    }
+
+    function runCodeSim() {
+      triggerShockwaveBurst(0, 0, 0, 0xA142F4, 0.8);
+      document.getElementById('code-terminal').innerHTML = `<span class="text-[#24C1E0]">// Otimização paralela aplicada com sucesso</span>\n<span class="text-[#A142F4]">async function</span> <span class="text-[#24C1E0]">processStream</span>(batch) {\n  <span class="text-emerald-400">return Promise.all(chunk(batch, 64).map(flushBatch));</span>\n}\n<span class="text-emerald-400">✓ 148/148 testes aprovados • Latência -89%</span>`;
+    }
+
+    function runGlobalSim() {
+      triggerShockwaveBurst(0, 0, 0, 0x10b981, 0.8);
+      document.querySelectorAll('.global-card').forEach((card, i) => {
+        setTimeout(() => { card.classList.add('glass-panel-active'); setTimeout(() => card.classList.remove('glass-panel-active'), 650); }, i * 140);
+      });
+    }
+
+    function scrollToAct(id) {
+      document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // ---------------------------------------------------------
+    // 11. LOOP DE RENDERIZAÇÃO PRINCIPAL
+    // ---------------------------------------------------------
+    const clock = new THREE.Clock();
+    const mouseNorm = new THREE.Vector2(0, 0);
+    window.addEventListener('mousemove', (e) => {
+      mouseNorm.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouseNorm.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      liquidUniforms.uTime.value = t;
+      liquidUniforms.uMouse.value.lerp(mouseNorm, 0.08);
+      liquidCore.rotation.y = t * 0.25 + mouseNorm.x * 0.3;
+      liquidCore.rotation.x = t * 0.16 + mouseNorm.y * 0.3;
+
+      geminiStar.rotation.y = t * 0.35 + mouseNorm.x * 0.35;
+      geminiStar.rotation.z = Math.sin(t * 0.7) * 0.08;
+
+      quantumShield.rotation.y = -t * 0.22;
+      quantumShield.rotation.x = t * 0.12;
+
+      legacyCubes.forEach(c => {
+        c.rotation.x += c.userData.rotSpeed;
+        c.rotation.y += c.userData.rotSpeed;
+        c.position.y -= 0.025;
+        if (c.position.y < -5.5) c.position.y = 6.5;
+      });
+
+      // Atualiza ondas de choque
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.mesh.scale.addScalar(sw.speed);
+        sw.mesh.material.opacity -= 0.024;
+        if (sw.mesh.material.opacity <= 0) {
+          scene.remove(sw.mesh);
+          shockwaves.splice(i, 1);
+        }
+      }
+
+      // Velocidade warp maior no Ato 04
+      particleField.rotation.y = t * 0.03 + scrollProgress * 1.1;
+      if (currentAct === 3) {
+        particleField.position.z = (t * 8) % 10;
+      } else {
+        particleField.position.z = 0;
+      }
+
+      // Camera parallax + screen shake
+      const baseX = mouseNorm.x * 0.75;
+      const baseY = mouseNorm.y * 0.45 + (inPreIntro ? 0.6 : 0);
+      camera.position.x += (baseX - camera.position.x) * 0.05;
+      camera.position.y += (baseY - camera.position.y) * 0.05;
+      if (shakeIntensity > 0.005) {
+        camera.position.x += (Math.random() - 0.5) * shakeIntensity;
+        camera.position.y += (Math.random() - 0.5) * shakeIntensity;
+        shakeIntensity *= 0.88;
+      }
+      camera.lookAt(0, 0, 0);
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
